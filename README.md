@@ -1,129 +1,31 @@
-# Servidor MCP WhatsApp
+# Servidor MCP para WhatsApp (simulado)
 
-Servidor MCP (Model Context Protocol) para integração do Amazon Q CLI com WhatsApp, permitindo envio de mensagens através de comandos de chat natural.
+Servidor MCP em Node.js com uma ferramenta, `send_whatsapp_message`, que um assistente de IA (Amazon Q CLI, GitHub Copilot no VS Code) chama a partir de um pedido em linguagem natural.
 
-![Diagrama do Sistema](docs/whatsapp-mcp-diagram.drawio.png)
+**O envio ao WhatsApp é simulado.** Não existe integração com a API do WhatsApp: a função `sendWhatsAppMessage` espera 500 ms e devolve um resultado fixo (`status: "sent"`, grupo "Grupo Principal", ID `msg_<timestamp>`). O que o projeto demonstra é o lado do MCP: registrar a ferramenta, receber a chamada e devolver a resposta ao assistente.
 
-q-developer-quest-tdc-2025
+Feito durante o Q Developer Quest do TDC 2025.
 
-## Visão Geral
+![Diagrama do sistema](docs/whatsapp-mcp-diagram.drawio.png)
 
-Este projeto implementa um servidor MCP que estende as capacidades de assistentes de IA como GitHub Copilot, Amazon Q CLI, e outras ferramentas compatíveis com o Model Context Protocol, adicionando funcionalidades de envio de mensagens WhatsApp. O sistema utiliza o protocolo MCP para criar uma ponte entre os assistentes de IA e a API do WhatsApp (atualmente mockada para demonstração).
+## Como funciona
 
-## Arquitetura
+1. O usuário pede ao assistente, por exemplo, `Envie a mensagem "Olá mundo!" para WhatsApp`.
+2. O assistente identifica a ferramenta MCP `send_whatsapp_message` e chama o servidor por stdio (JSON-RPC 2.0).
+3. O servidor executa o mock e responde com ID, destino, status e horário.
 
-O sistema é composto por:
+Tudo está em `index.js`: um `Server` do `@modelcontextprotocol/sdk` com dois handlers, `ListToolsRequestSchema` (lista a ferramenta) e `CallToolRequestSchema` (executa e trata erro).
 
-- **Assistente de IA (GitHub Copilot/Amazon Q CLI)**: Interface principal que processa comandos em linguagem natural
-- **Model Context Protocol (MCP)**: Protocolo que conecta assistentes de IA aos servidores externos
-- **WhatsApp MCP Server**: Servidor Node.js que implementa as ferramentas de WhatsApp
-- **WhatsApp API**: Interface com o WhatsApp (mockada no projeto atual)
+Ferramenta:
 
-## Estrutura do Projeto
+| Nome | Parâmetro | Resposta |
+|---|---|---|
+| `send_whatsapp_message` | `message` (string, obrigatório) | Texto com ID, destino, status e horário do envio simulado |
 
-```
-projeto-diego/
-├── index.js                 # Servidor MCP principal
-├── package.json             # Dependências do projeto
-├── vitest.config.js         # Configuração de testes
-├── tests/
-│   └── mcp-server.test.js   # Testes unitários
-├── docs/
-│   ├── whatsapp-mcp-diagram.drawio     # Diagrama editável
-│   ├── whatsapp-mcp-diagram.drawio.png # Imagem do diagrama
-│   └── example.png          # Exemplo de uso
-└── README.md               # Este arquivo
-```
-
-## Pré-requisitos
-
-- Node.js (versão 14 ou superior)
-- VS Code com GitHub Copilot OU Amazon Q CLI instalado e configurado
-- npm para gerenciamento de dependências
-
-## Instalação
-
-### Para GitHub Copilot (VS Code)
-
-1. **Instalar dependências:**
-```bash
-npm install
-```
-
-2. **Configurar servidor MCP no VS Code:**
-
-Opção A - Configuração por workspace (recomendada):
-Crie ou edite `.vscode/settings.json` no seu projeto:
-
-```json
-{
-  "languageModels.mcp.servers": {
-    "whatsapp": {
-      "command": "node",
-      "args": ["./index.js"],
-      "cwd": "${workspaceFolder}",
-      "env": {}
-    }
-  }
-}
-```
-
-Opção B - Configuração global:
-Nas configurações do VS Code (`Ctrl+,`), procure por "mcp" e adicione a configuração.
-
-3. **Reiniciar o VS Code** para carregar o servidor MCP
-
-### Para Amazon Q CLI
-
-1. **Instalar dependências:**
-```bash
-npm install
-```
-
-2. **Configurar servidor MCP no Q CLI:**
-```bash
-q mcp add --name whatsapp --command node --args /caminho/para/seu/projeto/index.js
-```
-
-3. **Verificar configuração:**
-```bash
-q mcp list
-q mcp status --name whatsapp
-```
-
-4. **Reiniciar Q CLI** para carregar o servidor MCP
-
-## Uso
-
-### GitHub Copilot (VS Code)
-No VS Code com GitHub Copilot, use linguagem natural no chat:
+Exemplo de resposta (captura em `docs/example.png`):
 
 ```
-@copilot Envie a mensagem "Olá mundo!" para WhatsApp
-```
-
-ou
-
-```
-@copilot Use a ferramenta de WhatsApp para enviar uma mensagem
-```
-
-### Amazon Q CLI
-No Amazon Q CLI, use linguagem natural:
-
-```
-Envie a mensagem "Olá mundo!" para WhatsApp
-```
-
-### Ferramenta MCP Disponível
-- **Nome**: `send_whatsapp_message`
-- **Descrição**: Envia mensagem para WhatsApp
-- **Parâmetros**:
-  - `message` (string, obrigatório): Mensagem a ser enviada
-
-### Exemplo de Resposta
-```
-✅ Mensagem enviada com sucesso!
+Mensagem enviada com sucesso!
 
 Detalhes:
 - ID: msg_1758291487157
@@ -132,120 +34,62 @@ Detalhes:
 - Enviado em: 2025-09-19T14:18:07.157Z
 ```
 
-![Exemplo de Uso](docs/example.png)
+## Estrutura
 
-## Configuração Técnica
-
-### Arquivo de Configuração MCP
-O servidor é automaticamente configurado em `~/.aws/amazonq/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "whatsapp": {
-      "type": "stdio",
-      "command": "node",
-      "args": ["/home/participant/projeto-diego/index.js"],
-      "timeout": 120000,
-      "disabled": false
-    }
-  }
-}
+```
+index.js                 servidor MCP (ferramenta e mock)
+tests/mcp-server.test.js testes com Vitest que sobem o servidor e falam JSON-RPC
+vitest.config.js         configuração dos testes
+mcp-config.json          exemplo de configuração para o Amazon Q CLI
+.vscode/mcp.json         configuração para o VS Code
+docs/                    diagrama (.drawio e .png) e captura de exemplo
 ```
 
-### Dependências
-```json
-{
-  "name": "whatsapp-mcp-server",
-  "version": "1.0.0",
-  "type": "module",
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^0.4.0"
-  }
-}
-```
+## Como rodar
 
-## Funcionalidades
+Requisitos: Node.js e npm.
 
-### Implementadas
-- ✅ Envio de mensagens WhatsApp (mockado)
-- ✅ Integração com Amazon Q CLI via MCP
-- ✅ Respostas estruturadas com detalhes da mensagem
-- ✅ Tratamento de erros
-
-### Futuras Extensões
-- 📋 Integração com WhatsApp Business API real
-- 📋 Envio de mídias (imagens, documentos)
-- 📋 Gerenciamento de grupos
-- 📋 Histórico de mensagens
-- 📋 Configuração de múltiplos números
-
-## Solução de Problemas
-
-### Ferramenta não encontrada
-Se a ferramenta `whatsapp___send_whatsapp_message` não estiver disponível:
-
-1. Verifique se o servidor está configurado:
 ```bash
-q mcp status --name whatsapp
-```
-
-2. Reconfigure forçando substituição:
-```bash
-q mcp add --name whatsapp --command node --args /home/participant/projeto-diego/index.js --force
-```
-
-3. Reinicie o Q CLI completamente
-
-### Teste direto do servidor
-Para testar o servidor MCP independentemente:
-```bash
-cd /home/participant/projeto-diego
-echo '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}' | node index.js
-```
-
-## Desenvolvimento
-
-### Executando Testes
-```bash
-# Executar todos os testes
+npm install
 npm test
-
-# Executar testes em modo watch
-npm run test:watch
-
-# Executar testes com cobertura
-npm run test:coverage
 ```
 
-### Estrutura do Código
-- **Servidor MCP**: Implementado usando `@modelcontextprotocol/sdk`
-- **Comunicação**: Via stdio (entrada/saída padrão)
-- **Protocolo**: JSON-RPC 2.0
-- **Mock API**: Simula delay e resposta da API WhatsApp
-- **Testes**: Vitest para testes unitários e cobertura
+Teste direto do servidor, sem assistente:
 
-### Adicionando Novas Ferramentas
-1. Registre a ferramenta em `ListToolsRequestSchema`
-2. Implemente o handler em `CallToolRequestSchema`
-3. Adicione a lógica de negócio correspondente
+```bash
+echo '{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "send_whatsapp_message", "arguments": {"message": "Olá"}}}' | node index.js
+```
 
-## Licença
+Registro no Amazon Q CLI (ajuste o caminho):
 
-Este projeto é uma demonstração educacional do uso de servidores MCP com Amazon Q CLI.
+```bash
+q mcp add --name whatsapp --command node --args /caminho/para/index.js
+q mcp list
+```
 
-## Contribuição
+No VS Code com GitHub Copilot, o `.vscode/mcp.json` do repositório já aponta para `./index.js`.
 
-Para contribuir com o projeto:
-1. Faça um fork do repositório
-2. Crie uma branch para sua feature
-3. Implemente as mudanças
-4. Teste com o Q CLI
-5. Submeta um pull request
+## Pilha
 
-## Suporte
+Node.js (ES modules), `@modelcontextprotocol/sdk` 0.4, Vitest.
 
-Para questões técnicas ou problemas:
-1. Verifique a documentação do Amazon Q CLI
-2. Consulte a documentação do Model Context Protocol
-3. Teste o servidor MCP diretamente conforme instruções acima
+## Limites
+
+- Sem WhatsApp real: nada é enviado a ninguém.
+- Uma ferramenta só, sem histórico, mídia ou grupos.
+
+## Autor
+
+Diego Mello
+
+- Site: https://diegomello.me
+- LinkedIn: https://www.linkedin.com/in/diegofemello/
+- GitHub: https://github.com/diegofemello
+
+---
+
+## English
+
+An MCP server in Node.js exposing one tool, `send_whatsapp_message`, that an AI assistant (Amazon Q CLI, GitHub Copilot in VS Code) calls from a natural-language request. **Sending to WhatsApp is mocked**: there is no WhatsApp API integration. The function waits 500 ms and returns a fixed result. The project shows the MCP side: registering the tool, receiving the call over stdio and returning the response. Built during the Q Developer Quest at TDC 2025.
+
+Everything lives in `index.js` (`@modelcontextprotocol/sdk`, two request handlers). Run `npm install` and `npm test` (Vitest). Author: Diego Mello, https://diegomello.me.
